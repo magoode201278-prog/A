@@ -1,0 +1,6 @@
+{
+  "name": "المنوّع",
+  "description": "تطبيق إسلامي وحياتي شامل ومجهز للاستخدام العام بتطوير عبدالمجيد الشريف، يجمع مواقيت الصلاة الفلكية، القبلة، الأذكار والسبحة، حاسبات الزكاة والعملات، ومتابعة الماء والمهام مع تسجيل دخول سريع بـ Google وGmail.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
