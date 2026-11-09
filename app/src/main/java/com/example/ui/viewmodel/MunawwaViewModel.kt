@@ -2,6 +2,8 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -11,6 +13,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.MunawwaDatabase
 import com.example.data.api.ChatMessage
 import com.example.data.api.GeminiService
+import com.example.data.model.Athkar
+import com.example.data.model.AthkarType
+import com.example.data.model.AthkarDataSource
 import com.example.data.model.CityPrayerData
 import com.example.data.model.CountryInfo
 import com.example.data.model.DhikrCategory
@@ -54,13 +59,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 enum class AppTab(val titleAr: String) {
     HOME("الرئيسية"),
+    QURAN("القرآن الكريم"),
     PRAYER_QIBLA("القبلة ومواقيت الصلاة"),
     CARDS_MAKER("بطاقات الإهداء"),
     FAVORITES("المفضلة"),
@@ -453,7 +461,7 @@ class MunawwaViewModel(application: Application) : AndroidViewModel(application)
             triggerVibration(40)
             delay(400)
             val cal = java.util.Calendar.getInstance()
-            val sdf = java.text.SimpleDateFormat("hh:mm a", java.util.Locale("ar"))
+            val sdf = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.forLanguageTag("ar"))
             val formattedNow = sdf.format(cal.time)
             _lastPrayerUpdatedTime.value = "تم التحديث اليوم في $formattedNow"
             refreshTimeSync()
@@ -598,7 +606,7 @@ class MunawwaViewModel(application: Application) : AndroidViewModel(application)
         _showUserGuide.value = false
     }
 
-    // --- Quran Font Size State ---
+    // --- Quran Reader & Font Size State ---
     private val _quranFontSizeSp = MutableStateFlow(19f)
     val quranFontSizeSp: StateFlow<Float> = _quranFontSizeSp.asStateFlow()
 
@@ -610,6 +618,171 @@ class MunawwaViewModel(application: Application) : AndroidViewModel(application)
     fun decreaseQuranFontSize() {
         _quranFontSizeSp.value = (_quranFontSizeSp.value - 2f).coerceAtLeast(14f)
         triggerVibration(20)
+    }
+
+    // Quran Bookmark Persistence
+    private val _quranBookmarkSurahId = MutableStateFlow(prefs.getInt("quran_bookmark_surah_id", 1))
+    val quranBookmarkSurahId: StateFlow<Int> = _quranBookmarkSurahId.asStateFlow()
+
+    private val _quranBookmarkSurahName = MutableStateFlow(prefs.getString("quran_bookmark_surah_name", "سورة الفاتحة") ?: "سورة الفاتحة")
+    val quranBookmarkSurahName: StateFlow<String> = _quranBookmarkSurahName.asStateFlow()
+
+    private val _quranBookmarkPage = MutableStateFlow(prefs.getInt("quran_bookmark_page", 1))
+    val quranBookmarkPage: StateFlow<Int> = _quranBookmarkPage.asStateFlow()
+
+    private val _quranCurrentPage = MutableStateFlow(prefs.getInt("quran_last_read_page", 1))
+    val quranCurrentPage: StateFlow<Int> = _quranCurrentPage.asStateFlow()
+
+    fun saveQuranBookmark(surahId: Int, surahName: String) {
+        _quranBookmarkSurahId.value = surahId
+        _quranBookmarkSurahName.value = surahName
+        prefs.edit()
+            .putInt("quran_bookmark_surah_id", surahId)
+            .putString("quran_bookmark_surah_name", surahName)
+            .apply()
+        triggerVibration(40)
+    }
+
+    fun saveQuranPageBookmark(page: Int, surahName: String = "") {
+        val safePage = page.coerceIn(1, 604)
+        _quranBookmarkPage.value = safePage
+        prefs.edit().putInt("quran_bookmark_page", safePage).apply()
+        if (surahName.isNotBlank()) {
+            _quranBookmarkSurahName.value = surahName
+            prefs.edit().putString("quran_bookmark_surah_name", surahName).apply()
+        }
+        triggerVibration(40)
+    }
+
+    fun setQuranCurrentPage(page: Int) {
+        val safePage = page.coerceIn(1, 604)
+        _quranCurrentPage.value = safePage
+        prefs.edit().putInt("quran_last_read_page", safePage).apply()
+    }
+
+    // Quran Audio Recitation State with Real MediaPlayer Streaming
+    private var quranMediaPlayer: MediaPlayer? = null
+
+    private val _selectedReciter = MutableStateFlow("مشاري العفاسي")
+    val selectedReciter: StateFlow<String> = _selectedReciter.asStateFlow()
+
+    private val _isQuranAudioPlaying = MutableStateFlow(false)
+    val isQuranAudioPlaying: StateFlow<Boolean> = _isQuranAudioPlaying.asStateFlow()
+
+    private val _isQuranAudioBuffering = MutableStateFlow(false)
+    val isQuranAudioBuffering: StateFlow<Boolean> = _isQuranAudioBuffering.asStateFlow()
+
+    private val _currentPlayingSurahId = MutableStateFlow<Int?>(null)
+    val currentPlayingSurahId: StateFlow<Int?> = _currentPlayingSurahId.asStateFlow()
+
+    // Quran Mushaf Reader Visual Theme (Parchment, Night, Pure White)
+    private val _quranMushafTheme = MutableStateFlow("مصحف المدينة 📜")
+    val quranMushafTheme: StateFlow<String> = _quranMushafTheme.asStateFlow()
+
+    fun setQuranMushafTheme(theme: String) {
+        _quranMushafTheme.value = theme
+        triggerVibration(20)
+    }
+
+    fun setSelectedReciter(reciter: String, currentSurahId: Int? = null) {
+        _selectedReciter.value = reciter
+        triggerVibration(20)
+        if (_isQuranAudioPlaying.value && currentSurahId != null) {
+            playQuranSurah(currentSurahId, reciter)
+        }
+    }
+
+    fun toggleQuranAudio(surahId: Int = 1) {
+        if (_isQuranAudioPlaying.value && _currentPlayingSurahId.value == surahId) {
+            pauseQuranAudio()
+        } else {
+            playQuranSurah(surahId, _selectedReciter.value)
+        }
+    }
+
+    fun playQuranSurah(surahId: Int, reciter: String = _selectedReciter.value) {
+        try {
+            if (_currentPlayingSurahId.value == surahId && quranMediaPlayer != null) {
+                if (quranMediaPlayer?.isPlaying == true) {
+                    quranMediaPlayer?.pause()
+                    _isQuranAudioPlaying.value = false
+                    triggerVibration(25)
+                    return
+                } else {
+                    quranMediaPlayer?.start()
+                    _isQuranAudioPlaying.value = true
+                    triggerVibration(30)
+                    return
+                }
+            }
+
+            stopQuranAudio()
+            _isQuranAudioBuffering.value = true
+            _currentPlayingSurahId.value = surahId
+            _selectedReciter.value = reciter
+
+            val formattedId = String.format(java.util.Locale.US, "%03d", surahId)
+            val audioUrl = when (reciter) {
+                "عبدالباسط عبدالصمد" -> "https://server7.mp3quran.net/basit/$formattedId.mp3"
+                "محمد صديق المنشاوي" -> "https://server10.mp3quran.net/minsh/$formattedId.mp3"
+                "محمود خليل الحصري" -> "https://server13.mp3quran.net/husr/$formattedId.mp3"
+                "سعد الغامدي" -> "https://server7.mp3quran.net/s_gmd/$formattedId.mp3"
+                "ماهر المعيقلي" -> "https://server12.mp3quran.net/maher/$formattedId.mp3"
+                else -> "https://server8.mp3quran.net/afs/$formattedId.mp3" // الشيخ مشاري العفاسي
+            }
+
+            val player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .build()
+                )
+                setDataSource(audioUrl)
+                setOnPreparedListener { mp ->
+                    _isQuranAudioBuffering.value = false
+                    _isQuranAudioPlaying.value = true
+                    try { mp.start() } catch (_: Exception) {}
+                    triggerVibration(40)
+                }
+                setOnCompletionListener {
+                    _isQuranAudioPlaying.value = false
+                    _isQuranAudioBuffering.value = false
+                    _currentPlayingSurahId.value = null
+                }
+                setOnErrorListener { _, _, _ ->
+                    _isQuranAudioPlaying.value = false
+                    _isQuranAudioBuffering.value = false
+                    _currentPlayingSurahId.value = null
+                    true
+                }
+                prepareAsync()
+            }
+            quranMediaPlayer = player
+        } catch (_: Exception) {
+            _isQuranAudioPlaying.value = false
+            _isQuranAudioBuffering.value = false
+            _currentPlayingSurahId.value = null
+        }
+    }
+
+    fun pauseQuranAudio() {
+        try {
+            quranMediaPlayer?.pause()
+        } catch (_: Exception) {}
+        _isQuranAudioPlaying.value = false
+        triggerVibration(25)
+    }
+
+    fun stopQuranAudio() {
+        try {
+            quranMediaPlayer?.stop()
+            quranMediaPlayer?.release()
+        } catch (_: Exception) {}
+        quranMediaPlayer = null
+        _isQuranAudioPlaying.value = false
+        _isQuranAudioBuffering.value = false
+        _currentPlayingSurahId.value = null
     }
 
     // --- Monthly Prayer Schedule ---
@@ -913,13 +1086,6 @@ class MunawwaViewModel(application: Application) : AndroidViewModel(application)
     private val _todayWater = MutableStateFlow(WaterLog(dateKey = todayDateKey, amountMl = 0, targetMl = 2500, cupsCount = 0))
     val todayWater: StateFlow<WaterLog> = _todayWater.asStateFlow()
 
-    init {
-        loadTodayWater()
-        initDefaultAdhkar()
-        startTimeSynchronizer()
-        rescheduleAdhanNotifications()
-    }
-
     private fun initDefaultAdhkar() {
         viewModelScope.launch {
             if (dhikrRepository.getCount() == 0) {
@@ -1006,6 +1172,118 @@ class MunawwaViewModel(application: Application) : AndroidViewModel(application)
                 dhikrRepository.insertAll(defaults)
             }
         }
+    }
+
+    // --- Dedicated Morning & Evening Athkar State ---
+    private val currentHourForAthkar = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    private val defaultAthkarType = if (currentHourForAthkar in 4..13) AthkarType.MORNING else AthkarType.EVENING
+
+    private val _activeAthkarType = MutableStateFlow(defaultAthkarType)
+    val activeAthkarType: StateFlow<AthkarType> = _activeAthkarType.asStateFlow()
+
+    private val _morningAthkar = MutableStateFlow<List<Athkar>>(emptyList())
+    val morningAthkar: StateFlow<List<Athkar>> = _morningAthkar.asStateFlow()
+
+    private val _eveningAthkar = MutableStateFlow<List<Athkar>>(emptyList())
+    val eveningAthkar: StateFlow<List<Athkar>> = _eveningAthkar.asStateFlow()
+
+    fun setActiveAthkarType(type: AthkarType) {
+        _activeAthkarType.value = type
+        triggerVibration(25)
+    }
+
+    private fun loadAthkarForToday() {
+        val lastDateKey = prefs.getString("athkar_saved_date", "")
+        val isNewDay = lastDateKey != todayDateKey
+        if (isNewDay) {
+            prefs.edit().putString("athkar_saved_date", todayDateKey).apply()
+        }
+
+        _morningAthkar.value = AthkarDataSource.morningAthkar.map { item ->
+            val count = if (isNewDay) 0 else prefs.getInt("athkar_m_${item.id}", 0)
+            item.copy(currentCount = count, isCompleted = count >= item.repeatCount)
+        }
+
+        _eveningAthkar.value = AthkarDataSource.eveningAthkar.map { item ->
+            val count = if (isNewDay) 0 else prefs.getInt("athkar_e_${item.id}", 0)
+            item.copy(currentCount = count, isCompleted = count >= item.repeatCount)
+        }
+    }
+
+    fun incrementAthkar(id: String, type: AthkarType) {
+        when (type) {
+            AthkarType.MORNING -> {
+                _morningAthkar.update { list ->
+                    list.map { item ->
+                        if (item.id == id) {
+                            val nextCount = (item.currentCount + 1).coerceAtMost(item.repeatCount)
+                            prefs.edit().putInt("athkar_m_${item.id}", nextCount).apply()
+                            item.copy(currentCount = nextCount, isCompleted = nextCount >= item.repeatCount)
+                        } else item
+                    }
+                }
+            }
+            AthkarType.EVENING -> {
+                _eveningAthkar.update { list ->
+                    list.map { item ->
+                        if (item.id == id) {
+                            val nextCount = (item.currentCount + 1).coerceAtMost(item.repeatCount)
+                            prefs.edit().putInt("athkar_e_${item.id}", nextCount).apply()
+                            item.copy(currentCount = nextCount, isCompleted = nextCount >= item.repeatCount)
+                        } else item
+                    }
+                }
+            }
+        }
+        triggerVibration(35)
+    }
+
+    fun resetAthkar(id: String, type: AthkarType) {
+        when (type) {
+            AthkarType.MORNING -> {
+                _morningAthkar.update { list ->
+                    list.map { item ->
+                        if (item.id == id) {
+                            prefs.edit().putInt("athkar_m_${item.id}", 0).apply()
+                            item.copy(currentCount = 0, isCompleted = false)
+                        } else item
+                    }
+                }
+            }
+            AthkarType.EVENING -> {
+                _eveningAthkar.update { list ->
+                    list.map { item ->
+                        if (item.id == id) {
+                            prefs.edit().putInt("athkar_e_${item.id}", 0).apply()
+                            item.copy(currentCount = 0, isCompleted = false)
+                        } else item
+                    }
+                }
+            }
+        }
+        triggerVibration(40)
+    }
+
+    fun resetAllAthkar(type: AthkarType) {
+        when (type) {
+            AthkarType.MORNING -> {
+                _morningAthkar.update { list ->
+                    list.map { item ->
+                        prefs.edit().putInt("athkar_m_${item.id}", 0).apply()
+                        item.copy(currentCount = 0, isCompleted = false)
+                    }
+                }
+            }
+            AthkarType.EVENING -> {
+                _eveningAthkar.update { list ->
+                    list.map { item ->
+                        prefs.edit().putInt("athkar_e_${item.id}", 0).apply()
+                        item.copy(currentCount = 0, isCompleted = false)
+                    }
+                }
+            }
+        }
+        triggerVibration(60)
     }
 
     // --- Room Database Adhkar Operations ---
@@ -1459,6 +1737,24 @@ class MunawwaViewModel(application: Application) : AndroidViewModel(application)
     val currentQuote: QuoteItem
         get() = BuiltInData.quotesList[_currentQuoteIndex.value % BuiltInData.quotesList.size]
 
+    init {
+        try {
+            loadTodayWater()
+        } catch (_: Exception) {}
+        try {
+            initDefaultAdhkar()
+        } catch (_: Exception) {}
+        try {
+            loadAthkarForToday()
+        } catch (_: Exception) {}
+        try {
+            startTimeSynchronizer()
+        } catch (_: Exception) {}
+        try {
+            rescheduleAdhanNotifications()
+        } catch (_: Exception) {}
+    }
+
     private fun triggerVibration(durationMs: Long) {
         try {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1479,5 +1775,10 @@ class MunawwaViewModel(application: Application) : AndroidViewModel(application)
         } catch (_: Exception) {
             // Gracefully ignore if vibrator is unavailable
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        stopQuranAudio()
     }
 }

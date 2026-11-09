@@ -37,7 +37,8 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalOffer
@@ -97,13 +98,13 @@ import com.example.ui.screens.AiAssistantScreen
 import com.example.ui.screens.CardsFavoritesScreen
 import com.example.ui.screens.CultureTriviaScreen
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.outlined.Mosque
 import com.example.ui.components.EmailAuthDialog
 import com.example.ui.screens.HealthTasksScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.PrayerQiblaScreen
+import com.example.ui.screens.QuranScreen
 import com.example.ui.screens.RemembranceScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.ToolsScreen
@@ -270,7 +271,7 @@ fun MainAppContent(viewModel: MunawwaViewModel) {
                         modifier = Modifier.testTag("top_bar_guide_btn")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.HelpOutline,
+                            imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                             contentDescription = "دليل وشرح الاستخدام",
                             tint = MaterialTheme.colorScheme.primary
                         )
@@ -339,7 +340,7 @@ fun MainAppContent(viewModel: MunawwaViewModel) {
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.Login,
+                                        imageVector = Icons.AutoMirrored.Filled.Login,
                                         contentDescription = "تسجيل الدخول السريع",
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
@@ -462,6 +463,7 @@ fun MainAppContent(viewModel: MunawwaViewModel) {
         ) { tab ->
             when (tab) {
                 AppTab.HOME -> HomeScreen(viewModel = viewModel)
+                AppTab.QURAN -> QuranScreen(viewModel = viewModel)
                 AppTab.AI_ASSISTANT -> AiAssistantScreen(viewModel = viewModel)
                 AppTab.TOOLS -> ToolsScreen(viewModel = viewModel)
                 AppTab.REMEMBRANCE -> RemembranceScreen(viewModel = viewModel)

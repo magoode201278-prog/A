@@ -139,7 +139,7 @@ object LocationHelper {
 
         try {
             if (Geocoder.isPresent()) {
-                val geocoder = Geocoder(context, Locale("ar"))
+                val geocoder = Geocoder(context, Locale.forLanguageTag("ar"))
                 @Suppress("DEPRECATION")
                 val addresses = geocoder.getFromLocation(lat, lng, 1)
                 val address = addresses?.firstOrNull()

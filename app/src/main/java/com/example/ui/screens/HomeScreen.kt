@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CheckCircle
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.LocalOffer
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.Pause
@@ -583,7 +583,7 @@ fun HomeScreen(
             ) {
                 // Quran Pill
                 Surface(
-                    onClick = { viewModel.setTab(AppTab.REMEMBRANCE) },
+                    onClick = { viewModel.setTab(AppTab.QURAN) },
                     shape = RoundedCornerShape(16.dp),
                     color = EmeraldPrimaryLight.copy(alpha = 0.12f),
                     border = BorderStroke(1.dp, EmeraldPrimaryLight.copy(alpha = 0.2f)),
@@ -597,7 +597,7 @@ fun HomeScreen(
                         Text("📖", fontSize = 14.sp)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "المصحف",
+                            text = "المصحف الشريف",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = EmeraldPrimaryLight,
                             maxLines = 1
@@ -935,6 +935,33 @@ fun HomeScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Row 0: Holy Quran + Athkar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickTileCard(
+                        title = "القرآن الكريم كاملاً 📖",
+                        subtitle = "فهرس 114 سورة مع التلاوة والقراءة",
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        iconColor = EmeraldPrimaryLight,
+                        gradientColors = listOf(EmeraldPrimaryLight, Color(0xFF047857)),
+                        badgeText = "المصحف ✨",
+                        onClick = { viewModel.setTab(AppTab.QURAN) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickTileCard(
+                        title = "أذكار الصباح والمساء 🌅",
+                        subtitle = "متابعة الإنجاز والسبحة الذكية",
+                        icon = Icons.Default.SelfImprovement,
+                        iconColor = SkyBlue,
+                        gradientColors = listOf(SkyBlue, Color(0xFF0284C7)),
+                        badgeText = "أذكار",
+                        onClick = { viewModel.setTab(AppTab.REMEMBRANCE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 // Row 1: Gemini AI + Prayer Qibla
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1007,7 +1034,7 @@ fun HomeScreen(
                     QuickTileCard(
                         title = "موسوعة هل تعلم؟ 📚",
                         subtitle = "حقائق علمية وتاريخية شيقة",
-                        icon = Icons.Default.MenuBook,
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
                         iconColor = EmeraldGreen,
                         gradientColors = listOf(EmeraldGreen, Color(0xFF065F46)),
                         badgeText = "ثقافة",

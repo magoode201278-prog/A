@@ -61,6 +61,32 @@ enum class DhikrCategory(val title: String) {
     GENERAL("تسبيح واستغفار")
 }
 
+/**
+ * Dedicated Athkar data model representing Morning and Evening remembrances
+ * with repetition goals, current completion state, and progress calculation.
+ */
+enum class AthkarType(val titleAr: String, val icon: String) {
+    MORNING("أذكار الصباح", "🌅"),
+    EVENING("أذكار المساء", "🌇")
+}
+
+data class Athkar(
+    val id: String,
+    val text: String,
+    val virtue: String = "",
+    val repeatCount: Int = 1,
+    val currentCount: Int = 0,
+    val type: AthkarType = AthkarType.MORNING,
+    val reference: String = "",
+    val isCompleted: Boolean = false
+) {
+    val progress: Float
+        get() = if (repeatCount > 0) (currentCount.toFloat() / repeatCount.toFloat()).coerceIn(0f, 1f) else 0f
+
+    val remainingCount: Int
+        get() = (repeatCount - currentCount).coerceAtLeast(0)
+}
+
 data class TriviaQuestion(
     val id: Int,
     val question: String,

@@ -51,10 +51,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.example.ui.components.MorningEveningAthkarComponent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,15 +86,16 @@ fun RemembranceScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("الأذكار اليومية 📿", "القرآن والأدعية 📖", "السبحة المفتوحة 🪷")
+    val tabs = listOf("أذكار الصباح والمساء 🌅", "أذكاري المحفوظة 📿", "القرآن والأدعية 📖", "السبحة المفتوحة 🪷")
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .testTag("remembrance_screen")
     ) {
-        PrimaryTabRow(
+        ScrollableTabRow(
             selectedTabIndex = selectedTab,
+            edgePadding = 16.dp,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier.fillMaxWidth()
@@ -118,9 +121,10 @@ fun RemembranceScreen(
             modifier = Modifier.fillMaxSize()
         ) { tabIndex ->
             when (tabIndex) {
-                0 -> RoomAdhkarListTab(viewModel)
-                1 -> QuranAndDuasTab(viewModel)
-                2 -> DigitalTasbeehTab(viewModel)
+                0 -> MorningEveningAthkarComponent(viewModel = viewModel)
+                1 -> RoomAdhkarListTab(viewModel)
+                2 -> QuranAndDuasTab(viewModel)
+                3 -> DigitalTasbeehTab(viewModel)
             }
         }
     }

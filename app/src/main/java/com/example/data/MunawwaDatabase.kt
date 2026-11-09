@@ -35,7 +35,7 @@ abstract class MunawwaDatabase : RoomDatabase() {
                     MunawwaDatabase::class.java,
                     "almunawwa_database"
                 )
-                    .fallbackToDestructiveMigration()
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance
                 instance

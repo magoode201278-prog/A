@@ -96,7 +96,10 @@ data class QuranSurahItem(
     val pageNumber: Int,
     val virtueAr: String,
     val contentAr: String,
-    val bismillah: Boolean = true
+    val bismillah: Boolean = true,
+    val juzNumber: Int = 1,
+    val tafseerAr: String = "",
+    val hasSajdah: Boolean = false
 )
 
 data class HisnDuasItem(
